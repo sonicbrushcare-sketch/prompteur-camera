@@ -9,11 +9,11 @@
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,Helvetica,sans-serif;overflow:hidden}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 video.selfie{transform:scaleX(-1)}
-#txtbox{position:fixed;left:2%;top:calc(env(safe-area-inset-top,0px) + 8px);width:96%;height:36%;overflow:hidden;border-radius:14px;
+#txtbox{position:fixed;left:50%;top:22%;width:92vw;height:34vh;transform:translate(-50%,-50%) rotate(var(--rot,0deg));overflow:hidden;border-radius:14px;
   background:rgba(0,0,0,var(--fond,.35));touch-action:none}
 #txtbox .poignee,#txtbox .coin{position:absolute;z-index:2;background:rgba(255,226,122,.9);color:#000;font-weight:700;touch-action:none}
-#txtbox .poignee{top:0;left:50%;transform:translateX(-50%);padding:2px 14px;border-radius:0 0 10px 10px;font-size:13px}
-#txtbox .coin{right:0;bottom:0;width:26px;height:26px;border-radius:10px 0 0 0;text-align:center;line-height:26px}
+#txtbox .poignee{top:0;left:50%;transform:translateX(-50%);padding:6px 18px;border-radius:0 0 10px 10px;font-size:13px}
+#txtbox .coin{right:0;bottom:0;width:38px;height:38px;border-radius:12px 0 0 0;text-align:center;line-height:38px;font-size:18px}
 #txt{padding:14px 6% 60vh;font-weight:700;line-height:1.3;white-space:pre-wrap;text-align:center;text-shadow:0 1px 4px #000;will-change:transform}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0));display:flex;gap:8px;
   align-items:center;justify-content:space-between;background:linear-gradient(transparent,rgba(0,0,0,.7))}
@@ -58,24 +58,30 @@ function pos(){T.style.transform=`translateY(${-y}px)`;$('info').textContent=rec
 function boucle(t){if(run&&last){y+=$('vit').value*(t-last)/1000*3;const m=T.scrollHeight-$('txtbox').clientHeight*.4;if(y>m){y=m;run=false}pos()}last=t;requestAnimationFrame(boucle)}
 requestAnimationFrame(boucle);
 // glisser le texte au doigt
-// doigt sur le texte = faire défiler ; ✥ = déplacer la boîte ; ◢ = la redimensionner
-const B=$('txtbox');let g=null;
-function boite(){try{localStorage.setItem('pc_box',JSON.stringify({l:B.style.left,t:B.style.top,w:B.style.width,h:B.style.height}))}catch(e){}}
-try{const b=JSON.parse(localStorage.getItem('pc_box')||'null');if(b){B.style.left=b.l;B.style.top=b.t;B.style.width=b.w;B.style.height=b.h}}catch(e){}
-B.addEventListener('pointerdown',e=>{const r=B.getBoundingClientRect();
-  g={mode:e.target.id==='poignee'?'move':e.target.id==='coin'?'size':'scroll',x:e.clientX,y:e.clientY,r};B.setPointerCapture(e.pointerId);e.preventDefault()});
-B.addEventListener('pointermove',e=>{if(!g)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
-  if(g.mode==='scroll'){y=Math.max(0,y-dy);g.y=e.clientY;pos()}
-  else if(g.mode==='move'){B.style.left=Math.max(0,Math.min(innerWidth-60,g.r.left+dx))+'px';B.style.top=Math.max(0,Math.min(innerHeight-60,g.r.top+dy))+'px'}
-  else{B.style.width=Math.max(140,g.r.width+dx)+'px';B.style.height=Math.max(80,g.r.height+dy)+'px'}});
-B.addEventListener('pointerup',()=>{if(g&&g.mode!=='scroll')boite();g=null});
-// format vertical / horizontal (tourne le téléphone pour l'horizontal)
-let horiz=false;
-$('bFmt').onclick=()=>{if(rec)return;horiz=!horiz;$('bFmt').textContent=horiz?'▭ Horizontal':'▯ Vertical';camera()};
-addEventListener('orientationchange',()=>{if(!rec&&stream)setTimeout(camera,400)});
+// ✥ = déplacer · ◢ = taille · doigt sur le texte = défiler (événements tactiles, fiables sur iPhone)
+const B=$('txtbox');let g=null,rot=0;
+let st={cx:50,cy:22,w:92,h:34};try{Object.assign(st,JSON.parse(localStorage.getItem('pc_box2')||'{}'))}catch(e){}
+function place(){B.style.left=st.cx+'vw';B.style.top=st.cy+'vh';B.style.width=st.w+'vw';B.style.height=st.h+'vh';
+  document.documentElement.style.setProperty('--rot',rot+'deg');try{localStorage.setItem('pc_box2',JSON.stringify(st))}catch(e){}}
+function local(dx,dy){const r=rot*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[dx*c+dy*s,-dx*s+dy*c]}
+B.addEventListener('touchstart',e=>{const t=e.touches[0];const id=e.target.id;
+  g={mode:id==='poignee'?'move':id==='coin'?'size':'scroll',x:t.clientX,y:t.clientY};e.preventDefault()},{passive:false});
+B.addEventListener('touchmove',e=>{if(!g)return;const t=e.touches[0];const dx=t.clientX-g.x,dy=t.clientY-g.y;g.x=t.clientX;g.y=t.clientY;
+  const vw=innerWidth/100,vh=innerHeight/100;
+  if(g.mode==='move'){st.cx=Math.max(5,Math.min(95,st.cx+dx/vw));st.cy=Math.max(5,Math.min(95,st.cy+dy/vh));place()}
+  else if(g.mode==='size'){const[lx,ly]=local(dx,dy);const horizontal=rot!==0;
+    st.w=Math.max(30,st.w+(horizontal?lx/vh:lx/vw)*2);st.h=Math.max(12,st.h+(horizontal?ly/vw:ly/vh)*2);place()}
+  else{const[,ly]=local(dx,dy);y=Math.max(0,y-ly);pos()}
+  e.preventDefault()},{passive:false});
+B.addEventListener('touchend',()=>{g=null});
+// format : ▯ vertical · ▭↻ / ▭↺ horizontal (téléphone tourné ; marche même avec la rotation verrouillée, je redresse au montage)
+let horiz=false;const modes=[['▯ Vertical',0],['▭ Horizontal ↻',90],['▭ Horizontal ↺',-90]];let mi=0;
+$('bFmt').onclick=()=>{if(rec)return;mi=(mi+1)%3;const[l,r]=modes[mi];$('bFmt').textContent=l;rot=r;horiz=r!==0;
+  if(horiz){st={cx:50,cy:50,w:150,h:30}}else{st={cx:50,cy:22,w:92,h:34}}place()};
+place();
 async function camera(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  const paysage=horiz||innerWidth>innerHeight;const essais=paysage?[{width:{ideal:1920},height:{ideal:1080},aspectRatio:{ideal:16/9}},{}]:[{width:{ideal:1080},height:{ideal:1920}},{}];
+  const essais=[{width:{ideal:1080},height:{ideal:1920}},{}];
   for(const c of essais){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,frameRate:{ideal:30},...c},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});break}catch(e){stream=null}}
   if(!stream){alert("Caméra refusée. Réglages → Safari → Caméra / Micro → Autoriser.");return}
   $('v').srcObject=stream;$('v').classList.toggle('selfie',facing==='user');
@@ -96,7 +102,7 @@ $('rec').onclick=()=>{
   chunks=[];rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:16e6});
   rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   rec.onstop=async()=>{const ext=type.includes('mp4')?'mp4':'webm';const b=new Blob(chunks,{type:type||'video/mp4'});
-    const f=new File([b],`prise_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.${ext}`,{type:b.type});
+    const f=new File([b],`prise${horiz?'_HORIZ':''}_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.${ext}`,{type:b.type});
     rec=null;$('rec').classList.remove('on');run=false;pos();
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){}}
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()};
