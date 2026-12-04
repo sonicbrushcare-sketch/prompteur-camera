@@ -50,7 +50,7 @@ button{background:rgba(30,30,30,.85);color:#fff;border:1px solid #444;border-rad
   <div style="display:flex;gap:8px;margin-top:8px"><button id="coller">📋 Coller</button><button id="ok">✓ OK</button></div></div>
 <div id="outils">
   <button id="bEdit">✎ Texte</button><button id="bPlay">▶︎ Défiler</button><button id="bFmt">▯ Vertical</button>
-  <button id="bLarge">⤢ Large</button><button id="bCam">↺ Caméra</button><button id="bReg">⚙︎ Réglages</button>
+  <button id="bLarge">⤡ Éloigné</button><button id="bCam">↺ Caméra</button><button id="bReg">⚙︎ Réglages</button>
 </div>
 <div id="bar"><button id="bMenu">☰ Outils</button><button id="rec" aria-label="Enregistrer"></button><span style="width:96px"></span></div>
 <div id="start"><div style="font-size:22px;font-weight:700">Prompteur Caméra</div>
@@ -92,7 +92,9 @@ let zmin=1,zmax=1;
 function zoom(v){const t=stream&&stream.getVideoTracks()[0];if(!t)return;v=Math.max(zmin,Math.min(zmax,v));$('zoom').value=v;
   t.applyConstraints({zoom:v}).catch(()=>t.applyConstraints({advanced:[{zoom:v}]}).catch(()=>{}))}
 $('zoom').oninput=()=>zoom(+$('zoom').value);
-let large=true;$('bLarge').onclick=()=>{large=!large;const n=Math.min(zmax,Math.max(zmin*2,1.3));zoom(large?zmin:n);$('bLarge').textContent=large?'⤡ Normal':'⤢ Large'};
+const niv=[['⤡ Éloigné',0],['⤢ Large',1],['◉ Normal',2]];let ni=0;
+function nivZoom(i){return i===0?zmin:Math.min(zmax,zmin*(i===1?1.35:1.8))}
+$('bLarge').onclick=()=>{ni=(ni+1)%3;zoom(nivZoom(ni));$('bLarge').textContent=niv[ni][0];$('info').textContent='zoom ×'+(+$('zoom').value).toFixed(2)+' (min ×'+zmin.toFixed(2)+')'};
 place();
 async function camera(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
@@ -101,7 +103,7 @@ async function camera(){
   if(!stream){alert("Caméra refusée. Réglages → Safari → Caméra / Micro → Autoriser.");return}
   $('v').srcObject=stream;$('v').classList.toggle('selfie',facing==='user');
   const tr=stream.getVideoTracks()[0];const s=tr.getSettings();const cap=tr.getCapabilities?tr.getCapabilities():{};
-  if(cap.zoom){zmin=cap.zoom.min;zmax=Math.min(cap.zoom.max,5);$('zoom').min=zmin;$('zoom').max=zmax;$('lzoom').style.display='flex';$('zoom').value=s.zoom||1;zoom(zmin);$('bLarge').textContent='⤡ Normal'}else{$('bLarge').style.display='none'}$('info').textContent=`${s.width}×${s.height}`;setTimeout(pos,2000);
+  if(cap.zoom){zmin=cap.zoom.min;zmax=Math.min(cap.zoom.max,5);$('zoom').min=zmin;$('zoom').max=zmax;$('lzoom').style.display='flex';$('zoom').value=s.zoom||1;zoom(zmin);ni=0;$('bLarge').textContent='⤡ Éloigné'}else{$('bLarge').style.display='none'}$('info').textContent=`${s.width}×${s.height}`;setTimeout(pos,2000);
 }
 $('go').onclick=async()=>{$('start').style.display='none';await camera();rendu()};
 $('bCam').onclick=()=>{if(rec)return;facing=facing==='user'?'environment':'user';camera()};
