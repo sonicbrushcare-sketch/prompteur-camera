@@ -11,7 +11,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 video.selfie{transform:scaleX(-1)}
 body.horiz video{top:50%;bottom:auto;height:auto;aspect-ratio:16/9;transform:translateY(-50%)}
 body.horiz video.selfie{transform:translateY(-50%) scaleX(-1)}
-#txt{padding-top:64px!important}
+#txt{padding-top:64px!important;overflow-wrap:anywhere;word-break:break-word;-webkit-hyphens:auto;hyphens:auto}
 #txtbox{position:fixed;left:50%;top:22%;width:92vw;height:34vh;transform:translate(-50%,-50%) rotate(var(--rot,0deg));overflow:hidden;border-radius:14px;
   background:rgba(0,0,0,var(--fond,.35));touch-action:none}
 #txtbox .poignee,#txtbox .coin{position:absolute;z-index:2;background:rgba(255,226,122,.9);color:#000;font-weight:700;touch-action:none}
