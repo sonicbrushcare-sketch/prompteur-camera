@@ -42,6 +42,7 @@ button{background:rgba(30,30,30,.85);color:#fff;border:1px solid #444;border-rad
   <label>Vitesse <input id="vit" type="range" min="2" max="60" value="18"></label>
   <label>Taille <input id="taille" type="range" min="18" max="70" value="34"></label>
   <label id="lzoom" style="display:none">Zoom <input id="zoom" type="range" min="0.5" max="3" step="0.05" value="1"></label>
+  <label>Marge <input id="marge" type="range" min="0" max="35" value="14"></label>
   <label>Fond <input id="fond" type="range" min="0" max="90" value="35"></label>
   <label>Texte qui défile pendant l'enregistrement <input id="auto" type="checkbox" checked style="width:auto"></label>
 </div>
@@ -61,7 +62,7 @@ let txt="Colle ton script avec ✎ Texte.\n\nSois toujours à 100 %.";
 try{txt=localStorage.getItem('pc_txt')||txt}catch(e){}
 let y=0,run=false,last=0,facing='user',stream=null,rec=null,chunks=[];
 const T=$('txt');
-function rendu(){T.textContent=txt;T.style.fontSize=$('taille').value+'px';document.documentElement.style.setProperty('--fond',$('fond').value/100);pos()}
+function rendu(){T.textContent=txt;try{localStorage.setItem('pc_marge',$('marge').value)}catch(e){}T.style.paddingLeft=T.style.paddingRight=$('marge').value+'%';T.style.fontSize=$('taille').value+'px';document.documentElement.style.setProperty('--fond',$('fond').value/100);pos()}
 function pos(){T.style.transform=`translateY(${-y}px)`;$('info').textContent=rec?'● REC':(run?'▶︎ texte':'⏸ texte arrêté');$('bPlay').textContent=run?'⏸ Pause':'▶︎ Défiler'}
 function boucle(t){if(run&&last){y+=$('vit').value*(t-last)/1000*3;const m=T.scrollHeight-$('txtbox').clientHeight*.4;if(y>m){y=m;run=false}pos()}last=t;requestAnimationFrame(boucle)}
 requestAnimationFrame(boucle);
@@ -106,7 +107,8 @@ $('go').onclick=async()=>{$('start').style.display='none';await camera();rendu()
 $('bCam').onclick=()=>{if(rec)return;facing=facing==='user'?'environment':'user';camera()};
 $('bPlay').onclick=()=>{run=!run;last=0;pos()};
 $('bReg').onclick=()=>{const r=$('reglages');r.style.display=r.style.display==='block'?'none':'block'};
-['vit','taille','fond'].forEach(i=>$(i).oninput=rendu);
+try{const m=localStorage.getItem('pc_marge');if(m)$('marge').value=m}catch(e){}
+['vit','taille','fond','marge'].forEach(i=>$(i).oninput=rendu);
 $('bEdit').onclick=()=>{$('ta').value=txt;$('edit').style.display='block'};
 $('coller').onclick=async()=>{try{$('ta').value=await navigator.clipboard.readText()}catch(e){alert("Appuie longuement dans la zone puis « Coller ».")}};
 $('ok').onclick=()=>{txt=$('ta').value;try{localStorage.setItem('pc_txt',txt)}catch(e){}$('edit').style.display='none';y=0;rendu()};
