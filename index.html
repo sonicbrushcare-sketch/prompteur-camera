@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Prompteur Caméra</title>
+<style>
+:root{--acc:#ffe27a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,Helvetica,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+video.selfie{transform:scaleX(-1)}
+#txtbox{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0);height:38%;overflow:hidden;background:rgba(0,0,0,var(--fond,.35));
+  -webkit-mask-image:linear-gradient(#000 70%,transparent)}
+#txt{padding:14px 6% 60vh;font-weight:700;line-height:1.3;white-space:pre-wrap;text-align:center;text-shadow:0 1px 4px #000;will-change:transform}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0));display:flex;gap:8px;
+  align-items:center;justify-content:space-between;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+button{background:rgba(30,30,30,.85);color:#fff;border:1px solid #444;border-radius:12px;padding:10px 12px;font-size:15px}
+#rec{width:68px;height:68px;border-radius:50%;background:#e33;border:4px solid #fff;padding:0}
+#rec.on{border-radius:16px;background:#e33;animation:p 1s infinite}@keyframes p{50%{opacity:.6}}
+#reglages,#edit{position:fixed;left:10px;right:10px;bottom:110px;background:rgba(15,15,15,.95);border-radius:14px;padding:12px;display:none;font-size:14px}
+#reglages label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+#reglages input{width:60%}
+#edit textarea{width:100%;height:45vh;background:#111;color:#fff;border:1px solid #333;border-radius:10px;font-size:16px;padding:10px}
+#info{position:fixed;top:calc(38% + env(safe-area-inset-top,0) + 6px);left:10px;font-size:13px;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#000;z-index:9;text-align:center;padding:24px}
+#start button{font-size:18px;padding:14px 20px;background:var(--acc);color:#000;border:0}
+</style></head><body>
+<video id="v" playsinline muted autoplay></video>
+<div id="txtbox"><div id="txt"></div></div>
+<div id="info">⏸ texte arrêté</div>
+<div id="reglages">
+  <label>Vitesse <input id="vit" type="range" min="2" max="60" value="18"></label>
+  <label>Taille <input id="taille" type="range" min="18" max="70" value="34"></label>
+  <label>Fond <input id="fond" type="range" min="0" max="90" value="35"></label>
+  <label>Texte qui défile pendant l'enregistrement <input id="auto" type="checkbox" checked style="width:auto"></label>
+</div>
+<div id="edit"><textarea id="ta" placeholder="Colle ton script ici"></textarea>
+  <div style="display:flex;gap:8px;margin-top:8px"><button id="coller">📋 Coller</button><button id="ok">✓ OK</button></div></div>
+<div id="bar">
+  <button id="bEdit">✎ Texte</button><button id="bPlay">▶︎</button>
+  <button id="rec" aria-label="Enregistrer"></button>
+  <button id="bCam">↺ Caméra</button><button id="bReg">⚙︎</button>
+</div>
+<div id="start"><div style="font-size:22px;font-weight:700">Prompteur Caméra</div>
+  <div style="color:#aaa;max-width:320px">Autorise la caméra et le micro. La vidéo enregistrée ne contient pas le texte.</div>
+  <button id="go">Commencer</button></div>
+<script>
+const $=i=>document.getElementById(i);
+let txt="Colle ton script avec ✎ Texte.\n\nSois toujours à 100 %.";
+try{txt=localStorage.getItem('pc_txt')||txt}catch(e){}
+let y=0,run=false,last=0,facing='user',stream=null,rec=null,chunks=[];
+const T=$('txt');
+function rendu(){T.textContent=txt;T.style.fontSize=$('taille').value+'px';document.documentElement.style.setProperty('--fond',$('fond').value/100);pos()}
+function pos(){T.style.transform=`translateY(${-y}px)`;$('info').textContent=rec?'● REC':(run?'▶︎ texte':'⏸ texte arrêté');$('bPlay').textContent=run?'⏸':'▶︎'}
+function boucle(t){if(run&&last){y+=$('vit').value*(t-last)/1000*3;const m=T.scrollHeight-$('txtbox').clientHeight*.4;if(y>m){y=m;run=false}pos()}last=t;requestAnimationFrame(boucle)}
+requestAnimationFrame(boucle);
+// glisser le texte au doigt
+let ty=null;$('txtbox').addEventListener('touchstart',e=>{ty=e.touches[0].clientY});
+$('txtbox').addEventListener('touchmove',e=>{const n=e.touches[0].clientY;y=Math.max(0,y-(n-ty));ty=n;pos();e.preventDefault()},{passive:false});
+async function camera(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const essais=[{width:{ideal:2160},height:{ideal:3840}},{width:{ideal:1080},height:{ideal:1920}},{}];
+  for(const c of essais){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,frameRate:{ideal:30},...c},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});break}catch(e){stream=null}}
+  if(!stream){alert("Caméra refusée. Réglages → Safari → Caméra / Micro → Autoriser.");return}
+  $('v').srcObject=stream;$('v').classList.toggle('selfie',facing==='user');
+  const s=stream.getVideoTracks()[0].getSettings();$('info').textContent=`${s.width}×${s.height}`;setTimeout(pos,2000);
+}
+$('go').onclick=async()=>{$('start').style.display='none';await camera();rendu()};
+$('bCam').onclick=()=>{if(rec)return;facing=facing==='user'?'environment':'user';camera()};
+$('bPlay').onclick=()=>{run=!run;last=0;pos()};
+$('bReg').onclick=()=>{const r=$('reglages');r.style.display=r.style.display==='block'?'none':'block'};
+['vit','taille','fond'].forEach(i=>$(i).oninput=rendu);
+$('bEdit').onclick=()=>{$('ta').value=txt;$('edit').style.display='block'};
+$('coller').onclick=async()=>{try{$('ta').value=await navigator.clipboard.readText()}catch(e){alert("Appuie longuement dans la zone puis « Coller ».")}};
+$('ok').onclick=()=>{txt=$('ta').value;try{localStorage.setItem('pc_txt',txt)}catch(e){}$('edit').style.display='none';y=0;rendu()};
+$('rec').onclick=()=>{
+  if(!stream)return;
+  if(rec){rec.stop();return}
+  const type=['video/mp4;codecs=avc1','video/mp4','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';
+  chunks=[];rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:16e6});
+  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=async()=>{const ext=type.includes('mp4')?'mp4':'webm';const b=new Blob(chunks,{type:type||'video/mp4'});
+    const f=new File([b],`prise_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.${ext}`,{type:b.type});
+    rec=null;$('rec').classList.remove('on');run=false;pos();
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click()};
+  rec.start(1000);$('rec').classList.add('on');if($('auto').checked){y=0;run=true;last=0}pos();
+};
+rendu();
+</script></body></html>
